@@ -1,0 +1,353 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f6f7f3">
+  <meta name="description" content="A simple, consent-first way to invite trusted contacts and share your location when you choose.">
+  <title>Near — location, on your terms</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #1d2925;
+      --muted: #78827d;
+      --line: #e8ebe6;
+      --paper: #fff;
+      --canvas: #f6f7f3;
+      --green: #2e745b;
+      --green-dark: #225b47;
+      --green-soft: #e9f3ed;
+      --amber: #f7f0dc;
+      --shadow: 0 16px 42px rgba(34, 54, 45, .07);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100vh; color: var(--ink); background: var(--canvas); }
+    button, input { font: inherit; }
+    button { cursor: pointer; }
+    .shell { max-width: 1240px; min-height: 100vh; margin: auto; padding: 28px 34px 40px; }
+    .topbar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 42px; }
+    .brand { display: inline-flex; align-items: center; gap: 11px; font-size: 19px; font-weight: 750; letter-spacing: -.04em; }
+    .brand-mark { display: grid; width: 36px; height: 36px; place-items: center; color: white; background: var(--green); border-radius: 12px; }
+    .brand-mark svg { width: 19px; height: 19px; }
+    .privacy-chip { display: inline-flex; align-items: center; gap: 8px; padding: 9px 13px; color: #52635a; background: #edf2eb; border-radius: 999px; font-size: 12px; font-weight: 650; }
+    .privacy-chip svg { width: 14px; height: 14px; color: var(--green); }
+    .intro { max-width: 690px; margin-bottom: 30px; }
+    .eyebrow { margin: 0 0 11px; color: var(--green); font-size: 11px; font-weight: 750; letter-spacing: .14em; text-transform: uppercase; }
+    h1 { margin: 0; font-size: clamp(32px, 4vw, 46px); line-height: 1.08; letter-spacing: -.055em; }
+    .intro-copy { max-width: 580px; margin: 14px 0 0; color: var(--muted); font-size: 15px; line-height: 1.65; }
+    .layout { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(300px, .85fr); gap: 20px; align-items: start; }
+    .column { display: grid; gap: 20px; }
+    .card { padding: 24px; background: var(--paper); border: 1px solid rgba(226, 231, 225, .9); border-radius: 20px; box-shadow: var(--shadow); }
+    .card-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+    .card h2 { margin: 0; font-size: 17px; letter-spacing: -.025em; }
+    .subtle { margin: 7px 0 0; color: var(--muted); font-size: 13px; line-height: 1.55; }
+    .location-panel { position: relative; display: flex; min-height: 240px; flex-direction: column; justify-content: space-between; overflow: hidden; margin-top: 21px; padding: 22px; background: #eef2e9; border-radius: 15px; }
+    .location-panel::before, .location-panel::after { position: absolute; content: ""; inset: -30%; pointer-events: none; }
+    .location-panel::before { opacity: .48; background-image: linear-gradient(33deg, transparent 47%, #d7e2d4 48%, #d7e2d4 49%, transparent 50%), linear-gradient(145deg, transparent 47%, #d7e2d4 48%, #d7e2d4 49%, transparent 50%); background-size: 102px 88px, 130px 110px; transform: rotate(-8deg); }
+    .location-panel::after { opacity: .8; background: radial-gradient(ellipse at 68% 28%, rgba(255,255,255,.62), transparent 49%); }
+    .map-label, .map-status { position: relative; z-index: 1; }
+    .map-label { display: flex; align-items: center; gap: 8px; width: fit-content; padding: 8px 11px; color: #516159; background: rgba(255,255,255,.78); border: 1px solid rgba(255,255,255,.8); border-radius: 9px; font-size: 11px; font-weight: 650; backdrop-filter: blur(8px); }
+    .map-label svg { width: 14px; height: 14px; color: var(--green); }
+    .map-status { max-width: 330px; }
+    .map-status strong { display: block; margin-bottom: 5px; font-size: 18px; letter-spacing: -.03em; }
+    .map-status span { display: block; color: #65756c; font-size: 12px; line-height: 1.5; }
+    .controls { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
+    .button { display: inline-flex; min-height: 43px; align-items: center; justify-content: center; gap: 8px; padding: 0 15px; border: 1px solid transparent; border-radius: 10px; font-size: 12px; font-weight: 700; transition: background .15s, transform .15s, border-color .15s; }
+    .button:hover { transform: translateY(-1px); }
+    .button:focus-visible, input:focus-visible, .icon-button:focus-visible { outline: 3px solid rgba(46,116,91,.25); outline-offset: 2px; }
+    .button-primary { color: white; background: var(--green); }
+    .button-primary:hover { background: var(--green-dark); }
+    .button-secondary { color: #34443b; background: white; border-color: var(--line); }
+    .button-secondary:hover { background: #f8faf7; }
+    .button-danger { color: #a6473e; background: #fff5f3; border-color: #f3ded9; }
+    .button svg { width: 15px; height: 15px; }
+    .button[disabled] { opacity: .55; cursor: wait; transform: none; }
+    .notice { display: flex; gap: 10px; margin-top: 17px; padding: 12px 13px; color: #65736b; background: #f7f8f5; border-radius: 10px; font-size: 11px; line-height: 1.55; }
+    .notice svg { width: 16px; height: 16px; flex: 0 0 auto; color: #7a8a80; }
+    .contact-form { display: flex; gap: 9px; margin-top: 19px; }
+    .input-wrap { position: relative; flex: 1; min-width: 0; }
+    .input-wrap svg { position: absolute; top: 50%; left: 13px; width: 16px; height: 16px; color: #9aa39d; transform: translateY(-50%); }
+    input { width: 100%; height: 44px; padding: 0 12px 0 39px; color: var(--ink); background: #fbfcfa; border: 1px solid var(--line); border-radius: 10px; font-size: 13px; }
+    input::placeholder { color: #a4aca7; }
+    .contact-list { display: grid; gap: 11px; margin-top: 19px; }
+    .contact-row { display: flex; align-items: center; gap: 12px; padding: 12px; border: 1px solid #eef0ec; border-radius: 12px; }
+    .avatar { display: grid; width: 38px; height: 38px; flex: 0 0 auto; place-items: center; color: #47745e; background: #edf4ee; border-radius: 12px; font-size: 13px; font-weight: 750; }
+    .contact-info { min-width: 0; flex: 1; }
+    .contact-info strong, .contact-info span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .contact-info strong { font-size: 12px; }
+    .contact-info span { margin-top: 4px; color: var(--muted); font-size: 11px; }
+    .icon-button { display: grid; width: 32px; height: 32px; flex: 0 0 auto; place-items: center; color: #758078; background: transparent; border: 0; border-radius: 8px; }
+    .icon-button:hover { color: #a6473e; background: #fff5f3; }
+    .icon-button svg { width: 15px; height: 15px; }
+    .empty { padding: 18px 12px; color: var(--muted); border: 1px dashed #e2e7e1; border-radius: 12px; text-align: center; font-size: 12px; line-height: 1.55; }
+    .section-label { margin: 23px 0 0; color: #87918a; font-size: 10px; font-weight: 750; letter-spacing: .12em; text-transform: uppercase; }
+    .invite-copy { margin-top: 12px; padding: 13px; color: #627068; background: #f7f8f5; border-radius: 11px; font-size: 11px; line-height: 1.6; }
+    .side-card { padding: 22px; }
+    .side-heading { display: flex; align-items: center; gap: 11px; }
+    .side-icon { display: grid; width: 36px; height: 36px; flex: 0 0 auto; place-items: center; color: var(--green); background: var(--green-soft); border-radius: 11px; }
+    .side-icon svg { width: 18px; height: 18px; }
+    .side-heading h2 { font-size: 14px; }
+    .side-heading p { margin: 4px 0 0; color: var(--muted); font-size: 11px; }
+    .steps { display: grid; gap: 18px; margin: 23px 0 0; padding: 0; list-style: none; }
+    .step { display: grid; grid-template-columns: 28px 1fr; gap: 11px; }
+    .step-num { display: grid; width: 27px; height: 27px; place-items: center; color: #5e7968; background: #f0f4ef; border-radius: 9px; font-size: 11px; font-weight: 750; }
+    .step strong { display: block; margin: 2px 0 4px; font-size: 12px; }
+    .step p { margin: 0; color: var(--muted); font-size: 11px; line-height: 1.5; }
+    .safety-card { background: #f4f6f1; border-color: #ebeee8; box-shadow: none; }
+    .safety-card h2 { font-size: 14px; }
+    .safety-card p { margin: 9px 0 0; color: #6b766f; font-size: 11px; line-height: 1.65; }
+    .footer { margin-top: 24px; color: #8b948e; text-align: center; font-size: 10px; line-height: 1.6; }
+    .toast { position: fixed; z-index: 10; right: 24px; bottom: 24px; max-width: min(390px, calc(100vw - 32px)); padding: 13px 16px; color: white; background: #25372f; border-radius: 11px; box-shadow: 0 12px 30px rgba(20,35,27,.2); font-size: 12px; line-height: 1.5; opacity: 0; transform: translateY(8px); transition: opacity .2s, transform .2s; pointer-events: none; }
+    .toast.show { opacity: 1; transform: translateY(0); }
+    .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
+    @media (max-width: 800px) { .shell { padding: 22px 18px 32px; } .topbar { margin-bottom: 32px; } .layout { grid-template-columns: 1fr; } .side-column { grid-row: 1; grid-template-columns: 1fr 1fr; } }
+    @media (max-width: 540px) { .shell { padding-inline: 14px; } .privacy-chip { padding: 8px 10px; font-size: 10px; } .card { padding: 19px; border-radius: 17px; } .side-column { grid-template-columns: 1fr; } .contact-form { flex-direction: column; } .contact-form .button { width: 100%; } .location-panel { min-height: 210px; } }
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; } }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <header class="topbar">
+      <div class="brand"><span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M12 21s7-6.15 7-12a7 7 0 1 0-14 0c0 5.85 7 12 7 12Z" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="9" r="2.3" fill="currentColor"/></svg></span>near</div>
+      <div class="privacy-chip"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3 19 6v5c0 4.7-3 8-7 10-4-2-7-5.3-7-10V6l7-3Z" stroke="currentColor" stroke-width="1.8"/><path d="m9 12 2 2 4-4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>Sharing is always your choice</div>
+    </header>
+
+    <main>
+      <section class="intro" aria-labelledby="page-title">
+        <p class="eyebrow">A little more peace of mind</p>
+        <h1>Location, on your terms.</h1>
+        <p class="intro-copy">Invite someone you trust by phone number. They choose whether to join, and you stay in control of when your location is shared.</p>
+      </section>
+
+      <div class="layout">
+        <div class="column">
+          <section class="card" aria-labelledby="location-title">
+            <div class="card-heading">
+              <div><h2 id="location-title">Your location</h2><p class="subtle">Your device shares nothing until you ask it to.</p></div>
+            </div>
+            <div class="location-panel" aria-live="polite">
+              <div class="map-label"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 21s7-6.15 7-12a7 7 0 1 0-14 0c0 5.85 7 12 7 12Z" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="9" r="2" fill="currentColor"/></svg><span id="location-label">Location is off</span></div>
+              <div class="map-status"><strong id="location-title-text">Your location stays private</strong><span id="location-detail">Turn it on when you want to get a one-time location link ready to share.</span></div>
+            </div>
+            <div class="controls">
+              <button class="button button-primary" id="start-location" type="button"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3v3m0 12v3M3 12h3m12 0h3m-9-5a5 5 0 1 0 0 10 5 5 0 0 0 0-10Z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>Get my location</button>
+              <button class="button button-secondary" id="share-location" type="button" disabled><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 16V4m0 0L7 9m5-5 5 5M5 13v6a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>Prepare share message</button>
+              <button class="button button-danger" id="stop-location" type="button" hidden>Stop &amp; clear</button>
+            </div>
+            <div class="notice"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.7"/><path d="M12 11v5m0-8h.01" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg><span>Location is read only after you tap the button and allow your browser. Nothing is uploaded or saved by this demo. You confirm again in your messaging app before anything is sent.</span></div>
+          </section>
+
+          <section class="card" aria-labelledby="contacts-title">
+            <div class="card-heading"><div><h2 id="contacts-title">Your trusted contacts</h2><p class="subtle">Add a number to invite someone. A number alone cannot reveal location.</p></div></div>
+            <form class="contact-form" id="contact-form">
+              <label class="input-wrap"><span class="sr-only">Contact phone number</span><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M7 3h3l2 5-2 1.5a15 15 0 0 0 4.5 4.5L16 12l5 2v3c0 1.1-.9 2-2 2C10 19 5 14 5 5c0-1.1.9-2 2-2Z" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg><input id="phone" name="phone" type="tel" autocomplete="tel" placeholder="Phone number, e.g. +1 555 123 4567" required></label>
+              <button class="button button-primary" type="submit">Add &amp; invite</button>
+            </form>
+            <div class="section-label">On this device</div>
+            <div class="contact-list" id="contact-list" aria-live="polite"></div>
+            <div class="invite-copy">Your invite opens a text message for you to review and send. The recipient must open the app and choose to share their own location; nothing starts automatically.</div>
+          </section>
+        </div>
+
+        <aside class="column side-column" aria-label="How sharing works">
+          <section class="card side-card">
+            <div class="side-heading"><span class="side-icon"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3 19 6v5c0 4.7-3 8-7 10-4-2-7-5.3-7-10V6l7-3Z" stroke="currentColor" stroke-width="1.8"/><path d="m9 12 2 2 4-4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span><div><h2>How it works</h2><p>Clear, mutual, and in your hands.</p></div></div>
+            <ol class="steps">
+              <li class="step"><span class="step-num">1</span><div><strong>Invite by text</strong><p>Enter a number. Your messaging app opens with an invite you can review.</p></div></li>
+              <li class="step"><span class="step-num">2</span><div><strong>They choose to join</strong><p>Only the invited person can grant their own browser's location permission.</p></div></li>
+              <li class="step"><span class="step-num">3</span><div><strong>Share deliberately</strong><p>Prepare a one-time map link, then confirm sending it yourself.</p></div></li>
+            </ol>
+          </section>
+          <section class="card side-card safety-card">
+            <h2>Designed for consent</h2>
+            <p>There is no reverse phone lookup or hidden tracking. This prototype does not have a server, so contacts and coordinates are not sent to or stored by Near. Live location between devices would require a secure service and consent from every person sharing.</p>
+          </section>
+        </aside>
+      </div>
+    </main>
+    <footer class="footer">Near is a prototype. Use location sharing only with people who have knowingly agreed.<br>For accurate location access, open this page over HTTPS and allow browser location permission.</footer>
+  </div>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    (() => {
+      const form = document.getElementById('contact-form');
+      const phoneInput = document.getElementById('phone');
+      const contactList = document.getElementById('contact-list');
+      const startButton = document.getElementById('start-location');
+      const shareButton = document.getElementById('share-location');
+      const stopButton = document.getElementById('stop-location');
+      const locationLabel = document.getElementById('location-label');
+      const locationTitle = document.getElementById('location-title-text');
+      const locationDetail = document.getElementById('location-detail');
+      const toast = document.getElementById('toast');
+      const contacts = [];
+      let position = null;
+      let watchId = null;
+      let toastTimer;
+
+      function showToast(message) {
+        toast.textContent = message;
+        toast.classList.add('show');
+        window.clearTimeout(toastTimer);
+        toastTimer = window.setTimeout(() => toast.classList.remove('show'), 3600);
+      }
+
+      function normalizePhone(value) {
+        const trimmed = value.trim();
+        const hasPlus = trimmed.startsWith('+');
+        const digits = trimmed.replace(/\D/g, '');
+        if (digits.length < 7 || digits.length > 15) return null;
+        return `${hasPlus ? '+' : ''}${digits}`;
+      }
+
+      function smsUrl(phone, message) {
+        return `sms:${encodeURIComponent(phone)}?body=${encodeURIComponent(message)}`;
+      }
+
+      function openSms(phone, message) {
+        window.location.href = smsUrl(phone, message);
+      }
+
+      function renderContacts() {
+        contactList.replaceChildren();
+        if (!contacts.length) {
+          const empty = document.createElement('div');
+          empty.className = 'empty';
+          empty.textContent = 'No contacts added yet. Their phone numbers stay only in this page.';
+          contactList.append(empty);
+          shareButton.disabled = true;
+          return;
+        }
+        contacts.forEach((phone, index) => {
+          const row = document.createElement('div');
+          row.className = 'contact-row';
+          const avatar = document.createElement('span');
+          avatar.className = 'avatar';
+          avatar.setAttribute('aria-hidden', 'true');
+          avatar.textContent = `0${index + 1}`;
+          const info = document.createElement('div');
+          info.className = 'contact-info';
+          const strong = document.createElement('strong');
+          strong.textContent = `Contact ${index + 1}`;
+          const number = document.createElement('span');
+          number.textContent = phone;
+          info.append(strong, number);
+          const invite = document.createElement('button');
+          invite.className = 'button button-secondary';
+          invite.type = 'button';
+          invite.textContent = 'Invite';
+          invite.setAttribute('aria-label', `Invite contact ${index + 1} by text`);
+          invite.addEventListener('click', () => sendInvite(phone));
+          const remove = document.createElement('button');
+          remove.className = 'icon-button';
+          remove.type = 'button';
+          remove.setAttribute('aria-label', `Remove contact ${index + 1}`);
+          remove.innerHTML = '<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
+          remove.addEventListener('click', () => {
+            contacts.splice(index, 1);
+            renderContacts();
+          });
+          row.append(avatar, info, invite, remove);
+          contactList.append(row);
+        });
+        shareButton.disabled = !position;
+      }
+
+      function inviteMessage() {
+        const url = window.location.href.split('#')[0];
+        return `I'd like to share locations with you using Near. Nothing is shared unless you choose to join and turn on location sharing: ${url}`;
+      }
+
+      function sendInvite(phone) {
+        openSms(phone, inviteMessage());
+      }
+
+      form.addEventListener('submit', event => {
+        event.preventDefault();
+        const phone = normalizePhone(phoneInput.value);
+        if (!phone) {
+          phoneInput.setCustomValidity('Enter a valid phone number with 7 to 15 digits.');
+          phoneInput.reportValidity();
+          return;
+        }
+        phoneInput.setCustomValidity('');
+        if (!contacts.includes(phone)) contacts.push(phone);
+        renderContacts();
+        phoneInput.value = '';
+        sendInvite(phone);
+      });
+      phoneInput.addEventListener('input', () => phoneInput.setCustomValidity(''));
+
+      function updateLocation(nextPosition) {
+        position = nextPosition;
+        const accuracy = Math.round(nextPosition.coords.accuracy);
+        locationLabel.textContent = 'Location ready';
+        locationTitle.textContent = 'Your location is ready';
+        locationDetail.textContent = `Accuracy about ${accuracy} m · Coordinates are held in this tab only.`;
+        startButton.hidden = true;
+        stopButton.hidden = false;
+        shareButton.disabled = contacts.length === 0;
+      }
+
+      startButton.addEventListener('click', () => {
+        if (!('geolocation' in navigator)) {
+          showToast('This browser does not support location access.');
+          return;
+        }
+        startButton.disabled = true;
+        locationLabel.textContent = 'Waiting for permission';
+        locationTitle.textContent = 'Waiting for your device';
+        locationDetail.textContent = 'Allow location access in your browser when prompted. Nothing is sent yet.';
+        navigator.geolocation.getCurrentPosition(
+          result => {
+            updateLocation(result);
+            startButton.disabled = false;
+          },
+          error => {
+            startButton.disabled = false;
+            locationLabel.textContent = 'Location is off';
+            locationTitle.textContent = 'Location was not shared';
+            if (error.code === error.PERMISSION_DENIED) locationDetail.textContent = 'Permission was denied. You can change browser settings and try again.';
+            else if (error.code === error.TIMEOUT) locationDetail.textContent = 'Your device took too long to respond. Try again when you have a clearer signal.';
+            else locationDetail.textContent = 'Your location is unavailable right now. Check device settings and try again.';
+          },
+          { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
+        );
+      });
+
+      shareButton.addEventListener('click', () => {
+        if (!position || !contacts.length) return;
+        const { latitude, longitude } = position.coords;
+        const mapLink = `https://maps.google.com/?q=${latitude},${longitude}`;
+        const message = `I chose to share my current location with you: ${mapLink}`;
+        if (contacts.length === 1) {
+          openSms(contacts[0], message);
+          return;
+        }
+        const options = contacts.map((phone, index) => `${index + 1}. ${phone}`).join('\n');
+        const choice = window.prompt(`Choose a contact number to prepare a message for:\n${options}`);
+        const selected = Number(choice) - 1;
+        if (!Number.isInteger(selected) || selected < 0 || selected >= contacts.length) return;
+        openSms(contacts[selected], message);
+      });
+
+      stopButton.addEventListener('click', () => {
+        if (watchId !== null) navigator.geolocation.clearWatch(watchId);
+        watchId = null;
+        position = null;
+        locationLabel.textContent = 'Location is off';
+        locationTitle.textContent = 'Your location stays private';
+        locationDetail.textContent = 'Turn it on when you want to get a one-time location link ready to share.';
+        startButton.hidden = false;
+        stopButton.hidden = true;
+        shareButton.disabled = true;
+        showToast('Location cleared from this page.');
+      });
+
+      renderContacts();
+    })();
+  </script>
+</body>
+</html>
